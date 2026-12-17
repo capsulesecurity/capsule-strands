@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  strands-plugin:
+    name: Strands Agents ${{ matrix.strands }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Strands pyproject.toml allows, on the oldest Python it supports, and the newest the plugin was verified on.
+        include:
+          - strands: '1.62.0'
+            python: '3.10'
+          - strands: '1.70.0'
+            python: '3.13'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install Strands and the plugin
+        env:
+          STRANDS_VERSION: ${{ matrix.strands }}
+        run: pip install "strands-agents==${STRANDS_VERSION}" . -r tests/requirements.txt
+
+      - name: Test
+        run: python -m pytest tests -v
